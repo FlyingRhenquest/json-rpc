@@ -42,10 +42,9 @@ TEST(PipelinesTest, Basic) {
 
   auto pipeline = fr::json_rpc::pipelines::InProcess(client, server, "BasicTest", "Worlt!");
   auto [response] = stdexec::sync_wait(std::move(pipeline)).value();
-  auto id = client.lastId();
 
-  ASSERT_EQ(response, "Hello, Worlt!");
-  ASSERT_EQ(id, "BasicTest");
+  ASSERT_EQ(response.result, "Hello, Worlt!");
+  ASSERT_EQ(response.id, "BasicTest");
 }
 
 /**
@@ -121,9 +120,6 @@ TEST(PipelinesTest, ReadWriteAsio) {
     return response;
   }) | stdexec::then([&](std::string response) {
     return client.decode(std::move(response));
-  }) | stdexec::upon_error([](auto err) {
-    std::cerr << "Client pipe error" << std::endl;
-    return std::string{};
   });
 
   // Set up scheduler
@@ -144,6 +140,6 @@ TEST(PipelinesTest, ReadWriteAsio) {
   // Shut down IO thread
   guard.reset();
 
-  ASSERT_EQ(response, "Hello, Steve");
+  ASSERT_EQ(response.result, "Hello, Steve");
 
 }

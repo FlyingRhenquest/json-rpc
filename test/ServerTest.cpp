@@ -34,14 +34,14 @@ TEST(ServerTest, RoundTrip) {
   fr::json_rpc::Client<^^ServerTestHello> helloClient;
   std::string helloRequest = helloClient.encode(1, "Worlt");
   std::string helloResponse = server.request(helloRequest);
-  std::string helloResult = helloClient.decode(helloResponse);
-  ASSERT_EQ(helloResult, "Hello, Worlt!");
-  ASSERT_EQ(helloClient.lastId(), 1);
+  auto helloResult = helloClient.decode(helloResponse);
+  ASSERT_EQ(helloResult.result, "Hello, Worlt!");
+  ASSERT_EQ(helloResult.id, 1);
 
   fr::json_rpc::Client<^^ServerTestPlusTwo> plusClient;
   std::string plusRequest = plusClient.encode(2, 42);
   std::string plusResponse = server.request(plusRequest);
-  int plusResult = plusClient.decode(plusResponse);
-  ASSERT_EQ(plusResult, 44);
-  ASSERT_EQ(plusClient.lastId(), 2);
+  auto plusResult = plusClient.decode(plusResponse);
+  ASSERT_EQ(plusResult.result, 44);
+  ASSERT_EQ(plusResult.id, 2);
 }

@@ -31,8 +31,9 @@ TEST(ClientTest, RoundTrip) {
   // Just set up a response to decode right now
   fr::json_rpc::Response<^^ClientTestHello> response{"helloTest", "Hello Worlt!"};
   std::string r = rfl::json::write(response);
-  ASSERT_EQ(client.decode(r), "Hello Worlt!");
-  ASSERT_EQ(client.lastId(), "helloTest");
+  auto result = client.decode(r);
+  ASSERT_EQ(result.result, "Hello Worlt!");
+  ASSERT_EQ(result.id, "helloTest");
 }
 
 TEST(ClientTest, Error) {
@@ -40,6 +41,7 @@ TEST(ClientTest, Error) {
   fr::json_rpc::Response<^^ClientTestHello> response{"errorTest"};
   response.error = fr::json_rpc::Error{-1, "An error occurred"};
   std::string r = rfl::json::write(response);
-  EXPECT_THROW(client.decode(r), fr::json_rpc::Error);
-  ASSERT_EQ(client.lastId(), "errorTest");
+  auto result = client.decode(r);
+  ASSERT_TRUE(result.error.has_value());
+  ASSERT_EQ(result.id, "errorTest");
 }

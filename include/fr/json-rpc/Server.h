@@ -16,12 +16,14 @@
 
 #pragma once
 
+#include <any>
 #include <concepts>
 #include <fr/json-rpc/Function.h>
 #include <fr/json-rpc/Helpers.h>
 #include <fr/json-rpc/Request.h>
 #include <fr/json-rpc/Response.h>
 #include <functional>
+#include <memory>
 #include <meta>
 #include <ranges>
 
@@ -109,6 +111,16 @@ namespace fr::json_rpc {
       }
       return result;
     }
+
+    /**
+     * Create a transport and start this server with it.
+     */
+    template <typename T, typename... Args>
+    std::shared_ptr<T> start(Args&&... args) {
+      auto transport = std::make_shared<T>(*this, std::forward<Args>(args)...);
+      return transport;
+    }
+
   };
 
 }

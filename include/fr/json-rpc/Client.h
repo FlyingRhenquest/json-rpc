@@ -43,18 +43,11 @@ namespace fr::json_rpc {
 
   template <std::meta::info Freflect>
   struct Client {
+  public:
+
     using IdType = std::optional<rfl::Generic>;
     using ReturnType = [: std::meta::return_type_of(Freflect) :];
 
-  private:
-    IdType _lastId;
-
-  public:
-
-    /**
-     * Return the last decoded ID
-     */
-    IdType lastId() { return _lastId; };
     /**
      * Encode a request
      *
@@ -76,22 +69,12 @@ namespace fr::json_rpc {
      * lastId(), until the next decode call.
      *
      */
-    Response<Freflect>::ResultType decode(std::string response) {
+    Response<Freflect> decode(std::string response) {
       auto r = rfl::json::read<Response<Freflect>>(response);
       if (!r) {
         throw std::runtime_error("No response received");
       }
-      _lastId = r->id;
-      if (r->error.has_value()) {
-        throw r->error.value();
-      }
-      if constexpr (std::is_void_v<typename Response<Freflect>::ResultType>) {
-        return;
-      }
-      if (r->result.has_value()) {
-        return r->result.value();
-      }
-      throw std::runtime_error("No expected return value");
+      return *r;
     }
   };
 }

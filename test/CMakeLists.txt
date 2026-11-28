@@ -9,6 +9,7 @@ set(TEST_SRC
   ${CMAKE_CURRENT_SOURCE_DIR}/ResponseTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/PipelinesTest.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/ServerTest.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/TransportTest.cpp
 )
 
 add_executable(test
