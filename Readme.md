@@ -6,76 +6,73 @@ I've done a lot of heavy lifting here already. We have a client and server, requ
 responses and errors. I have some tests and am working on pushing the system to see
 where it breaks.
 
+This project requires boost::asio and liburing to be installed, and the CMake file
+configures the tests with io_uring support. It downloads reflect-cpp and nvidia's
+stdexec library if it can't find them. It also downloads a fixed string library
+that I need to check to see if I'm really using anywhere in this project.
+
 # Usage
 
-## Server
+## Write a Function
 
- 1. Write a function:
+    int add(int x, int y) {
+        return x + y;
+    }
 
-```
-int add(int x, int y) {
-  return x + y;
-}
-```
+## Create a Server (See TransportTest.cpp roundtrip test for full example)
 
- 2. Create a server:
+Server can actually serve multiple functions with different return types and
+parameters. Note that reference and pointer types do not work well here,
+as we could be calling across process boundaries. You'll get compile time errors
+if you try.
 
-```
-fr::json_rpc::Server<^^Add> addServer;
-```
+    using AddServer = fr::json_rpc::Server<^^add>;
+    AddServer addServer;
 
-Servers take JSON string requests which you can generate from a client.
+## Start the server with some boost asio pipes
 
-```
-fr::json_rpc::Client<^^Add> addClient;
-// The first parameter to makeRequest is an ID, which can be a string, an int, a std::nullopt
-// or a std::monostate
-std::string addRequest = addClient.encode(std::string("addTest"), 2, 2);
+    boost::asio::io_context serverCtx;
+    auto guard = boost::asio::make_work_guard(serverCtx);
+    auto server = addServer.start<fr::json_rpc::transports::ServerAsync<AddServer, rx_pipe, tx_pipe>
+         (ctx, server_rx, server_tx);
 
-// Retrieve the JSON Result from the server
+## Create a Client
 
-std::string addResponse = addServer.request(addRequest);
-std::cout << addRequest << std::endl << addResponse << std::endl;
-```
+Client does not have to be in the same process as long as the pipes are connected.
+Clients can only proxy a single function, but a single ClientTransport can service
+multiple Clients. Also, the function does not have to be defined for the client as
+long as you've declared its function signature with an include file or something.
 
-You can also decode the response from the server. Decode directly returns the value the function
-returned, or an Error. If an error is returned, Decode will throw the error.
+    using ClientTransport = fr::json_rpc::transprots::ClientAsync<rx_pipe, tx_pipe>;
+    fr::json_rpc::Client<^^add, ClientTransport> addClient;
 
-```
-  fr::json_rpc::Server<^^ServerTestHello, ^^ServerTestPlusTwo> server;
-  fr::json_rpc::Client<^^ServerTestHello> helloClient;
-  std::string helloRequest = helloClient.encode(1, "Worlt");
-  std::string helloResponse = server.request(helloRequest);
-  std::string helloResult = helloClient.decode(helloResponse);
-  ASSERT_EQ(helloResult, "Hello, Worlt!");
-  ASSERT_EQ(helloClient.lastId(), 1);
-```
+## Create a ClientTransport and attach it to the client
 
-## Stdexec-based Pipelines
+    boost::asio::io_context clientCtx;
+    auto guard = boost::asio::make_work_guard(clientCtx);
+    auto clientTransport = std::make_shared<ClientTransport>(clientCtx, client_rx, client_tx);
+    addClient.setTransoirt(clientTransport);
 
-I just wrote the first one of these, a simple in-place pipeline.
-`fr::json_rpc::pipelines::InProcess accepts a client and a server, an ID to pass to
-the client and the parameters to pass to the client. It returns a stdexec pipeline
-that can be scheduled to call the server and the client in the same process.
-See the PipelinesTest for an example. It's very basic, but it'll be a while
-before I really have my head wrapped around the library. I'll work my way
-up to increasingly complex ones as I have time.
+## Call the client with a json_rpc ID
 
-Building off the in-place pipeline, I've added a server transport that
-can read and write from pipes, or in theory any thing else you can
-call boost::asio::async_read/write on. There's a simple test for it in
-TransportTest.cpp.
+json_rpc ID can be a std::string or an int.
+
+    int result = addClient("addRpcId", 20, 22);
+    std::cout << result << std::endl;
+
+## Reset your work guards when you're done with them
+
+    clientGuard.reset();
+    serverGuard.reset();
 
 ## Todos:
 
 Oh tons of stuff
 
- * Client transport to go with the server one
  * Transports to support things like accepting and processing connections
- * Transports that can handle multiple clients and making sure clients receive
-   the reponses for the requests they sent.
  * json-rpc Notify support
  * Haven't tested with complex structs as parameters, but that should work
+ * Instrumenting objects as RPC services
  * More tests
  * Actually useful examples
  * CMake package integration

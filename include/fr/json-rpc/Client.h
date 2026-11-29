@@ -15,14 +15,18 @@
  */
 
 #pragma once
+#include <chrono>
 #include <concepts>
 #include <fr/json-rpc/Error.h>
 #include <fr/json-rpc/Function.h>
 #include <fr/json-rpc/Request.h>
 #include <fr/json-rpc/Response.h>
+#include <fr/json-rpc/Transports.h>
+#include <memory>
 #include <rfl.hpp>
 #include <rfl/json.hpp>
 #include <stdexcept>
+#include <utility>
 
 namespace fr::json_rpc {
 
@@ -39,9 +43,10 @@ namespace fr::json_rpc {
    * the server, if it receives one.
    *
    * @tparam Freflect - Function refleciton -- a std::meta::info for a function
+   * @tparam Transport type - Set to a transport if you want to use one
    */
 
-  template <std::meta::info Freflect>
+  template <std::meta::info Freflect, typename TransportType = transports::NullClientTransport>
   struct Client {
   public:
 
@@ -76,5 +81,45 @@ namespace fr::json_rpc {
       }
       return *r;
     }
+
+    void setTransport(std::shared_ptr<TransportType> transport) {
+      _transport = transport;
+    }
+
+    void setTimeout(std::chrono::milliseconds ms) {
+      _timeout = ms;
+    }
+
+    template <typename... Args>
+    ReturnType operator()(IdType id, Args&&... args) {
+      Response<Freflect> ret;
+      std::string request = this->encode(id, std::forward<Args>(args)...);
+      auto pending = _transport->send(request);
+      std::string response;
+      if (pending.wait_for(_timeout) == std::future_status::ready) {
+        response = pending.get();
+      } else {
+        throw std::runtime_error("Timeout waiting for request");
+      }
+      if (!response.empty()) {
+        ret = decode(response);
+      }
+      if (ret.error.has_value()) {
+        throw std::runtime_error(ret.error->message);
+      }
+      if constexpr (std::is_void_v<ReturnType>) {
+        return;
+      } else {
+        if (!ret.result.has_value()) {
+          throw std::runtime_error("No result and no error");
+        }
+        return ret.result.value();
+      }
+    }
+
+  private:
+    // Timeout for wait on future (default 30s)
+    std::chrono::milliseconds _timeout{30000};
+    std::shared_ptr<TransportType> _transport;
   };
 }

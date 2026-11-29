@@ -22,7 +22,10 @@
 #include <fr/json-rpc/Helpers.h>
 #include <fr/json-rpc/Request.h>
 #include <fr/json-rpc/Response.h>
+#include <fr/json-rpc/Transports.h>
 #include <functional>
+#include <rfl.hpp>
+#include <rfl/json.hpp>
 #include <memory>
 #include <meta>
 #include <ranges>
@@ -80,13 +83,15 @@ namespace fr::json_rpc {
             Response<ServiceObjects...[i]> response;
             response.id = request->id;
             Function<ServiceObjects...[i]> function;
-            function.setParams(*request->params);
+            if (request->params.has_value()) {
+              function.setParams(*request->params);
+            }
             if constexpr (std::is_void_v<typename Response<ServiceObjects...[i]>::ResultType>) {
               try {
                 std::function_ref<typename Function<ServiceObjects...[i]>::Signature> ref = [: ServiceObjects...[i] :];
                 std::apply(ref, function.tieParams());
               } catch (std::exception &e) {
-                response.Error = Error{ERRORS::INTERNAL_ERROR, e.what()};
+                response.error = Error{ERRORS::INTERNAL_ERROR, e.what()};
               }
             } else {
               try {
